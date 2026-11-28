@@ -48,3 +48,28 @@ export interface TreasuryTransaction {
   nursery: string;
   handledBy?: string;
 }
+export interface ClientOrderItem {
+  id: string;
+  variety: string;
+  type: string;
+  requiredQty: number;
+}
+
+export interface ClientOrderCollection {
+  id: string;
+  orderItemId: string;
+  sourceName: string;
+  quantity: number;
+  date: string;
+  notes?: string;
+}
+
+export interface ClientSpecialOrder {
+  id: number;
+  clientId: number;
+  title: string;
+  date: string;
+  notes?: string;
+  items: ClientOrderItem[];
+  collections: ClientOrderCollection[];
+}

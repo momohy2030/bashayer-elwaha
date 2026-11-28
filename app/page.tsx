@@ -15,6 +15,9 @@ import { onAuthStateChanged, signOut, User } from "firebase/auth";
 import { db, auth } from "./lib/firebase";
 import {
   Client,
+  ClientOrderCollection,
+  ClientOrderItem,
+  ClientSpecialOrder,
   InventoryItem,
   NurseryId,
   Shipment,
@@ -65,6 +68,7 @@ export default function BashayerDashboard() {
   const [inventory, setInventory] = useState<InventoryItem[]>(INITIAL_INVENTORY);
   const [clients, setClients] = useState<Client[]>(INITIAL_CLIENTS);
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [specialOrders, setSpecialOrders] = useState<ClientSpecialOrder[]>([]);
   const [workers, setWorkers] = useState<Worker[]>(INITIAL_WORKERS);
   const [transactions, setTransactions] = useState<TreasuryTransaction[]>([]);
 
@@ -101,6 +105,7 @@ export default function BashayerDashboard() {
             inventory: data.inventory || INITIAL_INVENTORY,
             clients: data.clients || INITIAL_CLIENTS,
             shipments: data.shipments || [],
+            specialOrders: data.specialOrders || [],
             workers: data.workers || INITIAL_WORKERS,
             transactions: data.transactions || [],
           };
@@ -112,6 +117,7 @@ export default function BashayerDashboard() {
           setInventory(payload.inventory);
           setClients(payload.clients);
           setShipments(payload.shipments);
+          setSpecialOrders(payload.specialOrders);
           setWorkers(payload.workers);
           setTransactions(payload.transactions);
         } else {
@@ -123,6 +129,7 @@ export default function BashayerDashboard() {
             inventory: INITIAL_INVENTORY,
             clients: INITIAL_CLIENTS,
             shipments: [],
+            specialOrders: [],
             workers: INITIAL_WORKERS,
             transactions: [],
           };
@@ -153,6 +160,7 @@ export default function BashayerDashboard() {
       inventory,
       clients,
       shipments,
+      specialOrders,
       workers,
       transactions,
     };
@@ -172,41 +180,37 @@ export default function BashayerDashboard() {
     inventory,
     clients,
     shipments,
+    specialOrders,
     workers,
     transactions,
     loaded,
     user,
   ]);
 
-  // إضافة صنف جديد للقائمة
   const handleAddVariety = (v: string) => {
     if (!varieties.includes(v)) {
       setVarieties(varieties.concat([v]));
     }
   };
 
-  // إضافة نوع جديد للقائمة
   const handleAddType = (t: string) => {
     if (!types.includes(t)) {
       setTypes(types.concat([t]));
     }
   };
 
-  // إضافة مسؤول جديد لقائمة الخزينة
   const handleAddTreasuryStaff = (name: string) => {
     if (!treasuryStaff.includes(name)) {
       setTreasuryStaff(treasuryStaff.concat([name]));
     }
   };
 
-  // إضافة جهة صرف جديدة لقائمة الخزينة
   const handleAddTreasuryTarget = (target: string) => {
     if (!treasuryTargets.includes(target)) {
       setTreasuryTargets(treasuryTargets.concat([target]));
     }
   };
 
-  // إضافة بند للمخزون
   const handleAddInventoryItem = (item: Omit<InventoryItem, "id" | "issued">) => {
     const newItem: InventoryItem = {
       id: Date.now(),
@@ -220,19 +224,16 @@ export default function BashayerDashboard() {
     setInventory([newItem].concat(inventory));
   };
 
-  // تعديل بند في المخزون
   const handleUpdateInventoryItem = (updated: InventoryItem) => {
     setInventory(
       inventory.map((item) => (item.id === updated.id ? updated : item))
     );
   };
 
-  // حذف بند من المخزون
   const handleDeleteInventoryItem = (id: number) => {
     setInventory(inventory.filter((item) => item.id !== id));
   };
 
-  // إضافة عميل جديد
   const handleAddClient = (c: Omit<Client, "id">) => {
     const newClient: Client = {
       id: Date.now(),
@@ -243,7 +244,6 @@ export default function BashayerDashboard() {
     setClients(clients.concat([newClient]));
   };
 
-  // تحميل شحنة لعميل + خصم من المخزون
   const handleCreateShipment = (data: Omit<Shipment, "id" | "total">): boolean => {
     const targetItem = inventory.find((i) => i.id === data.inventoryId);
     if (!targetItem || targetItem.available < data.quantity) {
@@ -286,7 +286,6 @@ export default function BashayerDashboard() {
     return true;
   };
 
-  // استلام دفعة من عميل + إضافتها لوارد الخزينة
   const handleReceivePayment = (clientId: number, amount: number, notes: string) => {
     const client = clients.find((c) => c.id === clientId);
     const noteText = notes ? " (" + notes + ")" : "";
@@ -302,7 +301,61 @@ export default function BashayerDashboard() {
     setTransactions([tx].concat(transactions));
   };
 
-  // إضافة عامل جديد
+  // إدارة الطلبيات الخاصة بالعملاء وتجميع الكميات من المصادر
+  const handleAddSpecialOrder = (order: Omit<ClientSpecialOrder, "id">) => {
+    const newOrder: ClientSpecialOrder = {
+      id: Date.now(),
+      ...order,
+    };
+    setSpecialOrders([newOrder].concat(specialOrders));
+  };
+
+  const handleAddOrderItem = (orderId: number, item: Omit<ClientOrderItem, "id">) => {
+    const newItem: ClientOrderItem = {
+      id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      ...item,
+    };
+    setSpecialOrders(
+      specialOrders.map((o) =>
+        o.id === orderId ? { ...o, items: o.items.concat([newItem]) } : o
+      )
+    );
+  };
+
+  const handleAddOrderCollection = (
+    orderId: number,
+    collection: Omit<ClientOrderCollection, "id">
+  ) => {
+    const newCol: ClientOrderCollection = {
+      id: "col_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      ...collection,
+    };
+    setSpecialOrders(
+      specialOrders.map((o) =>
+        o.id === orderId
+          ? { ...o, collections: [newCol].concat(o.collections) }
+          : o
+      )
+    );
+  };
+
+  const handleDeleteOrderCollection = (orderId: number, collectionId: string) => {
+    setSpecialOrders(
+      specialOrders.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              collections: o.collections.filter((c) => c.id !== collectionId),
+            }
+          : o
+      )
+    );
+  };
+
+  const handleDeleteSpecialOrder = (orderId: number) => {
+    setSpecialOrders(specialOrders.filter((o) => o.id !== orderId));
+  };
+
   const handleAddWorker = (w: Omit<Worker, "id">) => {
     const newWorker: Worker = {
       id: Date.now(),
@@ -314,7 +367,6 @@ export default function BashayerDashboard() {
     setWorkers(workers.concat([newWorker]));
   };
 
-  // صرف مستحقات عامل + خصمها من صادر الخزينة
   const handlePayWorker = (worker: Worker, units: number, nursery: NurseryId) => {
     const total = worker.rate * units;
     const unitLabel = worker.wageType === "daily" ? units + " يوم" : units + " شهر";
@@ -331,7 +383,6 @@ export default function BashayerDashboard() {
     alert("تم صرف " + total.toLocaleString("en-US") + " ج.م وتسجيلها في صادر الخزينة.");
   };
 
-  // تسجيل حركة خزينة يدوية بالتاريخ واسم المسؤول وجهة الصرف
   const handleAddManualTransaction = (tx: Omit<TreasuryTransaction, "id">) => {
     const newTx: TreasuryTransaction = {
       id: Date.now(),
@@ -346,19 +397,16 @@ export default function BashayerDashboard() {
     setTransactions([newTx].concat(transactions));
   };
 
-  // تعديل حركة خزينة
   const handleUpdateTransaction = (updated: TreasuryTransaction) => {
     setTransactions(
       transactions.map((tx) => (tx.id === updated.id ? updated : tx))
     );
   };
 
-  // حذف حركة خزينة
   const handleDeleteTransaction = (id: number) => {
     setTransactions(transactions.filter((tx) => tx.id !== id));
   };
 
-  // ترتيب التبويبات: الخزينة مباشرة بعد لوحة التحكم
   const menuItems = [
     { id: "dashboard", label: "لوحة التحكم", shortLabel: "الرئيسية", icon: LayoutDashboard },
     { id: "treasury", label: "الخزينة (وارد وصادر)", shortLabel: "الخزينة", icon: Wallet },
@@ -435,7 +483,10 @@ export default function BashayerDashboard() {
                       : "text-emerald-200/75 hover:bg-[#153328] hover:text-white")
                   }
                 >
-                  <Icon size={18} className={isActive ? "text-emerald-300" : "text-emerald-400/70"} />
+                  <Icon
+                    size={18}
+                    className={isActive ? "text-emerald-300" : "text-emerald-400/70"}
+                  />
                   <span>{item.label}</span>
                 </button>
               );
@@ -489,7 +540,8 @@ export default function BashayerDashboard() {
                 بشاير الواحة
               </h1>
               <p className="text-[10px] text-emerald-300/80 truncate">
-                {inventory.reduce((a, b) => a + b.available, 0).toLocaleString("en-US")} فسيلة متاحة
+                {inventory.reduce((a, b) => a + b.available, 0).toLocaleString("en-US")}{" "}
+                فسيلة متاحة
               </p>
             </div>
           </div>
@@ -637,7 +689,7 @@ export default function BashayerDashboard() {
                   العملاء والمستخلصات
                 </h1>
                 <p className="text-xs text-stone-500 mt-1">
-                  إصدار أذونات التحميل من المشتل النشط، متابعة حسابات العملاء، وطباعة المستخلصات
+                  إصدار أذونات التحميل، طباعة المستخلصات، ومتابعة طلبيات العملاء الخاصة وتجميعها من المصادر
                 </p>
               </div>
               <ClientsTab
@@ -646,9 +698,17 @@ export default function BashayerDashboard() {
                 clients={clients}
                 shipments={shipments}
                 transactions={transactions}
+                specialOrders={specialOrders}
+                varieties={varieties}
+                types={types}
                 onAddClient={handleAddClient}
                 onCreateShipment={handleCreateShipment}
                 onReceivePayment={handleReceivePayment}
+                onAddSpecialOrder={handleAddSpecialOrder}
+                onAddOrderItem={handleAddOrderItem}
+                onAddOrderCollection={handleAddOrderCollection}
+                onDeleteOrderCollection={handleDeleteOrderCollection}
+                onDeleteSpecialOrder={handleDeleteSpecialOrder}
               />
             </div>
           )}
